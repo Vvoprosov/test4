@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>Mini App</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+  <style>
+    body {
+      margin: 0;
+      background: #0d0d0d;
+      color: #fff;
+      font-family: "Segoe UI", sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Анімаційні кулі */
+    .ball {
+      position: fixed;
+      width: 90px;
+      height: 90px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, rgba(255,102,204,0.9), rgba(136,0,102,0.6));
+      filter: blur(18px);
+      opacity: 0.6;
+      pointer-events: none;
+      animation: float 6s infinite ease-in-out alternate;
+    }
+    .ball.white {
+      background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.9), rgba(180,180,255,0.4));
+    }
+
+    @keyframes float {
+      0%   { transform: translateY(-20px) translateX(-20px); }
+      100% { transform: translateY(40px) translateX(40px); }
+    }
+
+    /* Верхнє меню */
+    nav {
+      position: fixed;
+      top: 0;
+      width: 100%;
+      background: rgba(0,0,0,0.8);
+      backdrop-filter: blur(8px);
+      padding: 12px 0;
+      display: flex;
+      justify-content: center;
+      gap: 25px;
+      font-size: 18px;
+      border-bottom: 1px solid #333;
+      opacity: 0;
+      transform: translateY(-20px);
+      transition: 1s ease;
+      z-index: 50;
+    }
+    nav a {
+      color: #4da3ff;
+      text-decoration: none;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    /* Стартові тексти */
+    #hello, #slideLeft {
+      margin-top: 140px;
+      text-align: center;
+      font-size: 27px;
+      opacity: 0;
+      transform: translateY(40px);
+      transition: 1s ease;
+    }
+    #hello { font-size: 28px; font-weight: bold; }
+
+    .fadeUp {
+      opacity: 1 !important;
+      transform: translateY(0) !important;
+    }
+
+    /* ВИЇЗД ВЛІВО І ЗНИКАННЯ */
+    @keyframes goLeft {
+      0% { opacity: 1; transform: translateX(0); }
+      100% { opacity: 0; transform: translateX(-200px); }
+    }
+    .goLeft {
+      animation: goLeft 1.4s ease forwards;
+    }
+
+    /* Вибирай друже */
+    #chooseMsg {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.8);
+      opacity: 0;
+      font-size: 40px;
+      font-weight: 900;
+      text-align: center;
+      color: white;
+      text-shadow:
+        0 0 12px #ffffff,
+        0 0 25px #ffffff,
+        0 0 40px #00eaff;
+      transition: 1s ease;
+      animation: glowPulse 2.2s infinite alternate;
+
+      /* ГОЛОВНЕ — НЕ БЛОКУЄ МЕНЮ */
+      pointer-events: none;
+    }
+    .fadeCenter {
+      opacity: 1 !important;
+      transform: translate(-50%, -50%) scale(1) !important;
+    }
+
+    @keyframes glowPulse {
+      from {
+        text-shadow:
+          0 0 12px #ffffff,
+          0 0 25px #00eaff,
+          0 0 40px #00eaff;
+      }
+      to {
+        text-shadow:
+          0 0 25px #ffffff,
+          0 0 40px #00eaff,
+          0 0 70px #00eaff;
+      }
+    }
+
+    .closeBtn {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      font-size: 28px;
+      cursor: pointer;
+      color: #ff5c5c;
+      font-weight: bold;
+      z-index: 500;
+    }
+
+    /* Вікна */
+    .screen {
+      display:none;
+      position: fixed;
+      top:0;left:0;width:100%;height:100%;
+      background:rgba(0,0,0,0.92);
+      text-align:center;
+      padding-top:140px;
+      z-index: 100;
+      opacity: 0;
+      transform: translateY(25px);
+      transition: 0.7s ease;
+    }
+    .screen.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .fade {
+      opacity:0;
+      transform: translateY(20px);
+      transition:1s ease;
+    }
+    .fade.show {
+      opacity:1;
+      transform: translateY(0);
+    }
+
+    .soc-btn{
+      display:block;
+      margin:15px auto;
+      padding:12px 20px;
+      width:230px;
+      border:none;
+      border-radius:10px;
+      font-size:18px;
+      background:#4da3ff;
+      color:white;
+      cursor:pointer;
+    }
+
+    .ad-row {
+      display: flex;
+      gap: 25px;
+      padding: 20px;
+      overflow-x: auto;
+    }
+
+    @keyframes shine {
+      from { filter: drop-shadow(0 0 5px #00ffdd); }
+      to   { filter: drop-shadow(0 0 25px #00ffee); }
+    }
+
+    /* ДОДАНИЙ ТЕКСТ ПІД ПОЛЕМ */
+    #userNote {
+      opacity: 0;
+      font-size: 18px;
+      margin-top: 10px;
+      transition: 1s;
+      color: #7CFFB2;
+      text-shadow: 0 0 10px #00ffaa;
+    }
+    #userNote.show {
+      opacity: 1;
+    }
+
+  </style>
+</head>
+<body>
+
+  <!-- Анімаційні кулі -->
+  <div class="ball" style="top:10%; left:10%;"></div>
+  <div class="ball" style="top:40%; left:70%; animation-duration:7s;"></div>
+  <div class="ball" style="top:70%; left:20%; animation-duration:5s;"></div>
+  <div class="ball white" style="top:20%; left:50%; animation-duration:8s;"></div>
+  <div class="ball white" style="top:60%; left:80%; animation-duration:9s;"></div>
+  <div class="ball white" style="top:80%; left:30%; animation-duration:6s;"></div>
+
+  <!-- Меню -->
+  <nav id="topmenu">
+    <a id="helpBtn">Хелпер</a>
+    <a id="socBtn">Соц сєті Арсєнія</a>
+    <a id="advertBtn">Рекламка</a>
+  </nav>
+
+  <!-- Стартові тексти -->
+  <div id="hello">Привіт! Це хелпер Арсєнія, без допомоги не буде перемоги!!!</div>
+  <div id="slideLeft">Вибери атрибут зверху</div>
+  <div id="chooseMsg">вибирай друже)</div>
+
+  <!-- ХЕЛП -->
+  <div id="helpScreen" class="screen">
+    <div class="closeBtn" onclick="closeAll()">✖</div>
+    <h2>Опиши що тобі треба — я допоможу:</h2>
+
+    <textarea id="helpText"
+        style="width:80%;height:120px;margin-top:20px;
+        border-radius:10px;padding:12px;font-size:18px;
+        border:none;outline:none;" placeholder="Напиши тут..."></textarea>
+
+    <!-- ↙ НОВИЙ ТЕКСТ -->
+    <div id="userNote">Обов'язково залиште свій юз для того щоб вам написали!</div>
+
+    <br><br>
+
+    <input id="fileInput" type="file" accept="image/*,video/*" style="font-size:18px;color:#fff;">
+
+    <br><br>
+
+    <button onclick="sendToTelegram()" 
+            style="padding:14px 25px;font-size:20px;border:none;border-radius:12px;
+            background:#4da3ff;color:white;cursor:pointer;box-shadow:0 0 10px #4da3ff;">
+      Відправити в Telegram
+    </button>
+
+    <div id="sendStatus" style="margin-top:15px;font-size:18px;color:#7CFFB2;"></div>
+  </div>
+
+  <!-- СОЦ МЕРЕЖІ -->
+  <div id="socialsScreen" class="screen">
+      <div class="closeBtn" onclick="closeAll()">✖</div>
+
+      <h2 id="socTitle" class="fade">Вибери соц сєть Арсєнія</h2>
+
+      <button id="tgkBtn" class="soc-btn fade" onclick="window.open('https://t.me/arseniy_programist','_blank')">ТГК Арсєнія</button>
+      <button id="ttBtn" class="soc-btn fade" onclick="window.open('https://www.tiktok.com/@bum_bam_bem','_blank')">ТікТок Арсєнія</button>
+      <button id="instBtn" class="soc-btn fade" onclick="window.open('https://www.instagram.com/user19870678965','_blank')">Instagram Арсєнія</button>
+      <button id="workBtn" class="soc-btn fade" onclick="window.open('https://t.me/raboti_arsenya','_blank')">Работи Арсєнія</button>
+  </div>
+
+  <!-- РЕКЛАМА -->
+  <div id="advertScreen" class="screen">
+      <div class="closeBtn" onclick="closeAll()">✖</div>
+
+      <h2 class="fade" id="advTitle">Рекламка</h2>
+
+      <div class="ad-row">
+
+        <div id="virusAd" class="fade" 
+             onclick="window.open('https://t.me/virus_play_bot','_blank')" 
+             style="cursor:pointer; min-width:200px; text-align:center;">
+
+          <img src="https://th.bing.com/th/id/OIP.IfChKgjCf0Ou4YlrKkA2iQHaHZ?w=165&h=180&c=7&r=0&o=7"
+               style="width:170px; height:170px; object-fit:contain; animation: shine 2s infinite alternate;">
+
+          <div style="margin-top:10px; font-size:22px; font-weight:700; color:#7CFFB2;">
+            Virus loves you 💚
+          </div>
+
+        </div>
+
+        <div id="gptAd" class="fade"
+             onclick="window.open('https://play.google.com/store/apps/details?id=com.openai.chatgpt','_blank')"
+             style="cursor:pointer; min-width:220px; text-align:center;">
+
+          <img src="https://th.bing.com/th/id/OIP.cDNdsxgbUNXf4dBv42q_JAHaEK?w=303&h=180&c=7&r=0&o=7"
+               style="width:210px; height:130px; object-fit:cover; border-radius:15px; animation: shine 2s infinite alternate;">
+
+          <div style="margin-top:10px; font-size:22px; font-weight:700; color:#4da3ff;">
+            ChatGPT the best! 💙
+          </div>
+
+        </div>
+
+      </div>
+
+  </div>
+
+<script>
+const tg = window.Telegram.WebApp;
+tg.expand();
+
+/* ПОКАЗ КОРИСНОГО ЮЗ ТЕКСТУ */
+document.getElementById("helpBtn").addEventListener("click", () => {
+    setTimeout(() => {
+        document.getElementById("userNote").classList.add("show");
+    }, 800);
+});
+
+/* Стартова анімація */
+setTimeout(() => {
+
+  const hello = document.getElementById("hello");
+  const slide = document.getElementById("slideLeft");
+  const choose = document.getElementById("chooseMsg");
+
+  hello.classList.add("fadeUp");
+
+  setTimeout(() => {
+    slide.classList.add("fadeUp");
+  }, 400);
+
+  setTimeout(() => {
+
+    hello.classList.add("goLeft");
+    slide.classList.add("goLeft");
+
+    setTimeout(() => {
+      document.getElementById("topmenu").style.opacity = 1;
+      document.getElementById("topmenu").style.transform = "translateY(0)";
+
+      choose.classList.add("fadeCenter");
+
+    }, 1400);
+
+  }, 2200);
+
+}, 600);
+
+/* Закриття вікон */
+function closeAll() {
+  const screens = document.querySelectorAll('.screen');
+  screens.forEach(scr => {
+    scr.classList.remove('show');
+    setTimeout(() => scr.style.display = "none", 300);
+  });
+}
+
+document.getElementById("helpBtn").onclick = () => {
+  closeAll();
+  setTimeout(() => {
+    const scr = document.getElementById("helpScreen");
+    scr.style.display = "block";
+    setTimeout(() => scr.classList.add("show"), 20);
+  }, 320);
+};
+
+document.getElementById("socBtn").onclick = () => {
+  closeAll();
+  setTimeout(() => {
+    const scr = document.getElementById("socialsScreen");
+    scr.style.display = "block";
+    setTimeout(() => scr.classList.add("show"), 20);
+
+    setTimeout(() => document.getElementById("socTitle").classList.add("show"), 200);
+    setTimeout(() => document.getElementById("tgkBtn").classList.add("show"), 500);
+    setTimeout(() => document.getElementById("ttBtn").classList.add("show"), 800);
+    setTimeout(() => document.getElementById("instBtn").classList.add("show"), 1100);
+    setTimeout(() => document.getElementById("workBtn").classList.add("show"), 1400);
+  }, 320);
+};
+
+document.getElementById("advertBtn").onclick = () => {
+  closeAll();
+  setTimeout(() => {
+    const scr = document.getElementById("advertScreen");
+    scr.style.display = "block";
+    setTimeout(() => scr.classList.add("show"), 20);
+
+    setTimeout(() => document.getElementById("advTitle").classList.add("show"), 200);
+    setTimeout(() => document.getElementById("virusAd").classList.add("show"), 600);
+    setTimeout(() => document.getElementById("gptAd").classList.add("show"), 900);
+  }, 320);
+};
+
+/* Відправка повідомлення + фото + юзер */
+async function sendToTelegram() {
+    const text = document.getElementById("helpText").value.trim();
+    const fileInput = document.getElementById("fileInput");
+    const file = fileInput.files[0];
+
+    const user = tg.initDataUnsafe?.user;
+    const username = user?.username ? '@' + user.username : 'немає юзера';
+    const userId = user?.id || '???';
+
+    const finalText = 
+`📩 Нове повідомлення!
+Від: ${username} (ID: ${userId})
+
+Текст:
+${text || '(без тексту)'}`;
+
+    const token = "8534406612:AAGrBQCYbZQVtfNUV6tAN_bbhzSBwJk1uXk"; 
+    const chatId = "7817496595";
+    const baseURL = `https://api.telegram.org/bot${token}/`;
+
+    document.getElementById("sendStatus").innerHTML = "⏳ Відправляю...";
+
+    try {
+
+        if (file) {
+            const form = new FormData();
+            form.append("chat_id", chatId);
+            form.append("caption", finalText);
+            
+            if (file.type.startsWith("image")) {
+                form.append("photo", file);
+                await fetch(baseURL + "sendPhoto", { method: "POST", body: form });
+            } 
+            else if (file.type.startsWith("video")) {
+                form.append("video", file);
+                await fetch(baseURL + "sendVideo", { method: "POST", body: form });
+            } 
+            else {
+                form.append("document", file);
+                await fetch(baseURL + "sendDocument", { method: "POST", body: form });
+            }
+
+        } else {
+            await fetch(baseURL + "sendMessage", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    chat_id: chatId,
+                    text: finalText
+                })
+            });
+        }
+
+        document.getElementById("sendStatus").innerHTML = "✅ Відправлено!";
+
+    } catch (err) {
+        document.getElementById("sendStatus").innerHTML = "❌ Помилка!";
+    }
+}
+
+</script>
+</body>
+</html>
